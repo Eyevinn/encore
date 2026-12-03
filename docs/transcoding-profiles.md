@@ -377,6 +377,18 @@ encodes:
 }
 ```
 
+### Segment start in segmented encodes
+
+In a segmented encode (a job with `segmentLength`, see [Segmented transcoding](deployment.md#segmented-transcoding)), each segment is a separate FFmpeg run, so FFmpeg's frame counter `n` and time `t` restart at 0 in every segment. Encore adds `profileParams['segmentStart']` to every video segment: the segment's start in seconds on the output timeline (segment number × `segmentLength`). It is absent in a normal encode.
+
+This lets a profile place keyframes at absolute positions in a segmented encode, for example an IDR every 96 frames plus IDRs at frames 16388 and 27388 of a 25 fps output:
+
+```yaml
+force_key_frames: "expr:st(0,n+round(#{profileParams['segmentStart'] ?: 0}*25));not(mod(ld(0),96))+eq(ld(0),16388)+eq(ld(0),27388)"
+```
+
+`st(0, ...)` stores the absolute frame number and `ld(0)` reads it back. Without `segmentLength` the expression reduces to the plain `n`-based one. A `segmentStart` sent by the client is overwritten in segmented encodes.
+
 ## Multiple inputs
 
 Jobs can have multiple inputs with different labels. Encode types reference inputs by their `inputLabel` field.

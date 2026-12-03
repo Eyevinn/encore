@@ -135,4 +135,53 @@ class SegmentUtilTest {
             }.hasMessageContaining("Could not find segment suffix for file wrong_name.mp4")
         }
     }
+
+    @Nested
+    inner class VideoSegmentJobTest {
+
+        private val segmentedJob = job.copy(
+            duration = 125.0,
+            profileParams = mapOf("keyframes" to "not(mod(ld(0),96))"),
+            inputs = listOf(AudioVideoInput(uri = "test", analyzed = longVideoFile, seekTo = 10.0)),
+            segmentedEncodingInfo = job.segmentedEncodingInfo!!.copy(numSegments = 7),
+        )
+
+        @Test
+        fun `adds the segment start to the profile params`() {
+            val segment = segmentedJob.videoSegmentJob(3)
+
+            assertThat(segment.profileParams[SEGMENT_START_PROFILE_PARAM] as Double).isCloseTo(57.6, Offset.offset(1e-9))
+            assertThat(segment.profileParams["keyframes"]).isEqualTo("not(mod(ld(0),96))")
+        }
+
+        @Test
+        fun `first segment starts at zero`() {
+            assertThat(segmentedJob.videoSegmentJob(0).profileParams[SEGMENT_START_PROFILE_PARAM]).isEqualTo(0.0)
+        }
+
+        @Test
+        fun `seeks each input to the segment start and keeps segment timing`() {
+            val segment = segmentedJob.videoSegmentJob(6)
+
+            assertThat(segment.baseName).isEqualTo("segment_test_00006")
+            assertThat(segment.duration!!).isCloseTo(125.0 - 6 * 19.2, Offset.offset(1e-9))
+            assertThat(segment.inputs.first().seekTo!!).isCloseTo(10.0 + 6 * 19.2, Offset.offset(1e-9))
+        }
+
+        @Test
+        fun `overrides a segmentStart sent by the client`() {
+            val segment = segmentedJob
+                .copy(profileParams = mapOf(SEGMENT_START_PROFILE_PARAM to 999.0))
+                .videoSegmentJob(1)
+
+            assertThat(segment.profileParams[SEGMENT_START_PROFILE_PARAM]).isEqualTo(19.2)
+        }
+
+        @Test
+        fun `leaves the original job untouched`() {
+            segmentedJob.videoSegmentJob(2)
+
+            assertThat(segmentedJob.profileParams).doesNotContainKey(SEGMENT_START_PROFILE_PARAM)
+        }
+    }
 }

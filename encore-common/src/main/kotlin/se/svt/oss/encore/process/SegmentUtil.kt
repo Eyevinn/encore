@@ -27,6 +27,20 @@ fun EncoreJob.segmentDuration(segmentNumber: Int): Double {
 
 fun EncoreJob.baseName(segmentNumber: Int) = "${baseName}_%05d".format(segmentNumber)
 
+const val SEGMENT_START_PROFILE_PARAM = "segmentStart"
+
+fun EncoreJob.segmentStart(segmentNumber: Int): Double = segmentLengthOrThrow() * segmentNumber
+
+fun EncoreJob.videoSegmentJob(segmentNumber: Int): EncoreJob {
+    val segmentStart = segmentStart(segmentNumber)
+    return copy(
+        baseName = baseName(segmentNumber),
+        duration = segmentDuration(segmentNumber),
+        inputs = inputs.map { it.withSeekTo((it.seekTo ?: 0.0) + segmentStart) },
+        profileParams = profileParams + (SEGMENT_START_PROFILE_PARAM to segmentStart),
+    )
+}
+
 fun EncoreJob.segmentSuffixFromFilename(file: String): String {
     val regex = Regex("${baseName}_\\d{5}(.*)")
     val match = regex.find(file) ?: throw RuntimeException("Could not find segment suffix for file $file")

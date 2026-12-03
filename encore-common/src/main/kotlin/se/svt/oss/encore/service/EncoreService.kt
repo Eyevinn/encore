@@ -33,9 +33,8 @@ import se.svt.oss.encore.model.queue.QueueItem
 import se.svt.oss.encore.model.queue.Task
 import se.svt.oss.encore.model.queue.TaskType
 import se.svt.oss.encore.process.baseName
-import se.svt.oss.encore.process.segmentDuration
-import se.svt.oss.encore.process.segmentLengthOrThrow
 import se.svt.oss.encore.process.segmentedEncodingInfoOrThrow
+import se.svt.oss.encore.process.videoSegmentJob
 import se.svt.oss.encore.redis.RedisService
 import se.svt.oss.encore.service.callback.CallbackService
 import se.svt.oss.encore.service.localencode.LocalEncodeService
@@ -213,15 +212,7 @@ class EncoreService(
 
                 TaskType.VIDEOSEGMENT, TaskType.AUDIOVIDEOSEGMENT -> {
                     // Video or audio+video segment with timing
-                    val segmentNumber = task.segment
-                    val job = encoreJob.copy(
-                        baseName = encoreJob.baseName(segmentNumber),
-                        duration = encoreJob.segmentDuration(segmentNumber),
-                        inputs = encoreJob.inputs.map {
-                            it.withSeekTo((it.seekTo ?: 0.0) + encoreJob.segmentLengthOrThrow() * segmentNumber)
-                        },
-                    )
-                    Pair(job, sharedWorkDir(encoreJob).absolutePath)
+                    Pair(encoreJob.videoSegmentJob(task.segment), sharedWorkDir(encoreJob).absolutePath)
                 }
             }
             ffmpegExecutor.run(job, outputFolder, null, encodingMode)
